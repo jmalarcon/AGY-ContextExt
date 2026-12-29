@@ -24,6 +24,10 @@ The extension shows:
   - Agent responses
   - Tool calls and outputs
   - System instructions and cache
+- Subagents and Swarm summary (shown automatically when a conversation launches subagents or `/swarm` workers):
+  - Collapsible list with each subagent or worker name, status (active, idle, or killed), model badge, segmented progress bar, and token usage.
+  - Visual `150k+` warning badge when a subagent passes the dumb zone threshold.
+  - Click any subagent or worker row to inspect its full 200-block matrix and category breakdown, then return to the main chat with one click.
 - Subscription rate limits by family of models:
   - 5-hour rolling refresh window usage and remaining tokens.
   - Weekly quota usage and remaining tokens.

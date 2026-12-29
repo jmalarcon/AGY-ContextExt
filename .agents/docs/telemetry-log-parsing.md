@@ -54,7 +54,31 @@ Because per-category token attribution is not exposed as separate integers by th
 
 ## 4. Model Limit Detection
 
-The backend inspects user setting changes in the transcript (e.g. `<USER_SETTINGS_CHANGE> ... model from ... to ...`):
+The backend resolves the active model name from two sources (in priority order):
+1. System-injected `<USER_SETTINGS_CHANGE>` events in `USER_INPUT` (preferred for human-readable display names).
+2. The `model` field on `PLANNER_RESPONSE` entries (formatted from slug IDs like `gemini-4-neon-medium` to `Gemini 4 Neon (Medium)` when settings events are absent, such as in subagent and swarm worker transcripts).
+
+Capacity rules:
 - Models containing **`Pro`**: Capacity set to **2,097,152 tokens** (2.0M).
 - Models containing **`Flash`** (or default): Capacity set to **1,048,576 tokens** (1.0M).
-- The detected model name is sanitized with `/^[a-zA-Z0-9\.\s\(\)-]+$/` to avoid regex leakage from logged code snippets.
+- The detected model name is sanitized with `/^[a-zA-Z0-9\.\s\(\)-]+$/` on the frontend to avoid regex leakage from logged code snippets.
+
+## 5. Subagent & Swarm Discovery and Caching
+
+Both `invoke_subagent` subagents and `/swarm` workers run as independent conversations with their own `transcript.jsonl` under `brain/<childConversationId>/.system_generated/logs/transcript.jsonl`.
+
+### Discovery from Parent Transcripts
+During the single-pass parse of a transcript, `parseTranscript(conversationId)` extracts child conversations directly without external IPC/API calls:
+- **Subagents (`invoke_subagent`)**: Queues `Role`, `TypeName`, and `Model` from `PLANNER_RESPONSE` `tool_calls`, then pairs each with the `conversationId` returned in the corresponding `GENERIC` response (`Created the following subagent: { "conversationId": "..." }`).
+- **Swarm workers (`swarm`)**: Extracts `conversation_id`, `name`, `model`, and `model_display_name` from `GENERIC` responses with `"status":"added"` (supporting both single-worker and array payloads).
+- **Termination detection**: Tracks `swarm(action: "kill")` and `manage_subagents(Action: "kill" | "kill_all")` to mark terminated children as `killed`.
+- **Recursive discovery**: `collectSubagents()` traverses nested children up to `MAX_SUBAGENT_DEPTH = 3` using a `visited` set to prevent cycles.
+
+### Status Inference
+For non-killed children, status is inferred from local transcript activity:
+- **`active`**: File modified within the last 15 seconds (`ACTIVE_WINDOW_MS`), or the last entry indicates an in-flight turn (pending `tool_calls`, trailing `SYSTEM_MESSAGE`, or `status === 'RUNNING'`).
+- **`idle`**: Otherwise.
+
+### In-Memory Caching & Drill-Down Inspection
+- `transcriptCache` (`Map`, capped at 200 entries) caches parsed transcripts keyed by `conversationId` and validated via `statSync(path)` (`mtimeMs` + `size`), avoiding redundant disk reads during 2-second polling.
+- `/api/context` accepts an optional `targetConversationId` query parameter to return the detailed metrics of a selected subagent while preserving the root conversation's `subagents` list and `subagentSummary`.

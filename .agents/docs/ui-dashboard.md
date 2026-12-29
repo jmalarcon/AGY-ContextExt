@@ -28,7 +28,14 @@ The dashboard is structured into four primary sections:
    - 4 cards: User Messages, Agent Responses, Tool Calls, System & Cache.
    - Absolute token count and percentage of total capacity.
 
-5. **Subscription Limits Card**:
+5. **Subagents & Swarm Summary Card**:
+   - Conditionally visible only when the active conversation has at least one spawned subagent or `/swarm` worker.
+   - Collapsible header (state persisted in `localStorage` under `agy_subagents_collapsed`) showing active/total count and cumulative token sum (`Σ`).
+   - Compact per-agent row with status dot (`active` pulsing green, `idle` slate, `killed` red with strikethrough), role/worker name, kind badge (`swarm` / `subagent`), short model label, `150k+` Dumb Zone warning badge when exceeded, mini 4-category segmented bar, and `used / capacity (%)` readout.
+   - Nested subagents/helpers are indented by depth.
+   - Clicking any row switches the upper dashboard (Hero Card, 200-block Matrix, and 4 Breakdown Cards) to inspect that subagent's full metrics, displaying an **Inspecting** banner with a `← Main chat` return button.
+
+6. **Subscription Limits Card**:
    - 5-Hour rolling window: remaining percentage bar + dynamic countdown to reset (`Refreshes in Xh Ym`).
    - Weekly quota: remaining percentage bar + dynamic countdown to reset (`Refreshes in Xd Yh`).
    - Model group toggle pills (e.g. Gemini Models vs. Claude & GPT models).
